@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from . import config
-from .io import read_sample_submission
+from .dataset import load_tracts
 from .lb_algebra import implied_cov
 from .signals import M_PUBLIC, S_PUBLIC
 from .submit import LOG
@@ -26,6 +26,7 @@ CONSTANTS = {"s01_const_000.csv", "s02_const_010.csv"}
 
 
 def scored_signals() -> pd.DataFrame:
+    """Logged files that have a public RMSE, except the two constants and the probes."""
     log = pd.read_csv(LOG, dtype=str, keep_default_na=False)
     # Probes test the leaderboard itself (e.g. whether a region is public), not the target.
     log = log[(log["public_rmse"] != "") & (~log["file"].isin(CONSTANTS)) & (~log["file"].str.contains("probe"))]
@@ -33,7 +34,8 @@ def scored_signals() -> pd.DataFrame:
 
 
 def load_predictions(files) -> np.ndarray:
-    ids = read_sample_submission()["GEOID"]
+    """Submitted scores as a (tracts x files) matrix, rows in the official order of data/tracts.csv."""
+    ids = load_tracts()["GEOID"]
     cols = []
     for f in files:
         sub = pd.read_csv(config.SUBMISSIONS / f, dtype={"GEOID": str})
@@ -52,6 +54,10 @@ class Blend:
 
 def fit(files=None, ridge: float = 0.0, m: float = M_PUBLIC, s: float = S_PUBLIC,
         rules: bool = True) -> Blend:
+    """Ridge blend of `files` (every scored signal by default), weighted from their implied covariances.
+
+    Returns the weights, the blend's implied correlation and expected public RMSE, and its prediction,
+    clipped to [0, 1] and, when `rules` is true, with the formula rule applied (bbx.postprocess)."""
     sig = scored_signals()
     if files is not None:
         sig = sig.set_index("file").loc[list(files)].reset_index()

@@ -31,3 +31,17 @@ def test_footprint_derived_strata_columns_are_dropped():
         "usfs_PopDen_mean", "carbonplan_buildings", "usfs_WHP_mean", "svi_overall",
     ])
     assert list(drop_forbidden_columns(df).columns) == ["GEOID", "usfs_WHP_mean", "svi_overall"]
+
+
+def test_project_folder_name_is_not_checked(monkeypatch, tmp_path):
+    """A clone keeps the repository name, bias-bounty-coverage-gap: only the path inside the project counts."""
+    from bbx import config
+
+    root = tmp_path / "bias-bounty-coverage-gap"
+    monkeypatch.setattr(config, "ROOT", root)
+    reference = root / "data" / "raw" / "reference" / "eastern-ok"
+    permitted(reference / "eastern-ok-sample-submission.csv")
+    permitted(reference / "eastern-ok-overture-roads.parquet")
+    for layer in ["tiger-roads.parquet", "coverage-gap.csv"]:
+        with pytest.raises(ForbiddenDataError):
+            permitted(reference / f"eastern-ok-{layer}")

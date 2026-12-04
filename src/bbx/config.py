@@ -8,6 +8,7 @@ REFERENCE = RAW / "reference"
 STRATA = RAW / "strata"
 BOUNDARIES = RAW / "boundaries"
 FEATURES = DATA / "features"
+TRACTS = DATA / "tracts.csv"  # kept in the repository: see bbx.dataset.TRACT_COLUMNS
 INTERIM = DATA / "interim"
 SUBMISSIONS = ROOT / "submissions"
 

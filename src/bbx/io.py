@@ -32,19 +32,30 @@ class ForbiddenDataError(RuntimeError):
 
 
 def permitted(path: str | Path) -> Path:
-    """Return the path if the scored pipeline may read it, else raise."""
+    """Return the path if the scored pipeline may read it, else raise.
+
+    Inside the project only the part below the project root is checked, so that the name of the folder holding
+    the project (e.g. a clone named bias-bounty-coverage-gap) cannot trigger the guard. Symbolic links are not
+    resolved: data/raw may be a link to the raw data of another copy (scripts/reproduce.py --full).
+    """
     p = Path(path)
-    if _FORBIDDEN_PATH.search(p.as_posix()):
+    try:
+        checked = p.absolute().relative_to(config.ROOT)
+    except ValueError:
+        checked = p
+    if _FORBIDDEN_PATH.search(checked.as_posix()):
         raise ForbiddenDataError(f"Scored pipeline may not read {p}")
     return p
 
 
 def drop_forbidden_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Remove the strata columns derived from building footprints (decision D2)."""
     bad = [c for c in df.columns if _FORBIDDEN_COLUMN.search(c)]
     return df.drop(columns=bad)
 
 
 def connect(threads: int | None = None) -> duckdb.DuckDBPyConnection:
+    """In-memory DuckDB connection with the spatial extension loaded (downloaded on first use)."""
     con = duckdb.connect()
     con.sql("INSTALL spatial; LOAD spatial;")
     if threads:
@@ -59,6 +70,7 @@ def ref_path(region: str, layer: str) -> Path:
 
 
 def strata_path(region: str, table: str) -> Path:
+    """Path of a strata/ table, e.g. strata_path('eastern-ok', 'strata-tract-table'), through the guard."""
     return permitted(config.STRATA / region / f"{region}-{table}.parquet")
 
 
@@ -74,6 +86,7 @@ def read_sample_submission(region: str | None = None) -> pd.DataFrame:
 
 
 def read_strata(region: str | None = None, columns: list[str] | None = None) -> pd.DataFrame:
+    """Strata tract tables of one or all regions, GEOID as text, footprint-derived columns dropped."""
     regions = [region] if region else list(config.REGIONS)
     frames = []
     for r in regions:

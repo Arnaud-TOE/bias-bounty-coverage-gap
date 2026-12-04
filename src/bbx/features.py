@@ -255,10 +255,10 @@ LAYERS = {
 def build(region: str, layers=None, threads: int | None = None, memory_limit: str = "9GB") -> dict:
     out_dir = config.FEATURES / region
     out_dir.mkdir(parents=True, exist_ok=True)
-    tmp = config.INTERIM / "duckdb_tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
+    spill_dir = config.INTERIM / "duckdb_tmp"  # DuckDB writes here what does not fit in memory_limit
+    spill_dir.mkdir(parents=True, exist_ok=True)
     con = connect(threads)
-    con.sql(f"SET memory_limit='{memory_limit}'; SET temp_directory='{tmp.as_posix()}';")
+    con.sql(f"SET memory_limit='{memory_limit}'; SET temp_directory='{spill_dir.as_posix()}';")
     con.sql("SET preserve_insertion_order=false;")
     _tracts(con, region)
     timings = {}

@@ -103,6 +103,7 @@ data/features/
 GITATTRIBUTES = """* text=auto
 submissions/** -text
 data/MANIFEST.sha256 -text
+data/tracts.csv -text
 """
 
 

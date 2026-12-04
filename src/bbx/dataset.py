@@ -7,8 +7,15 @@ import pandas as pd
 from . import config
 from .features import LAYERS
 from .io import read_sample_submission, read_strata
+from .postprocess import empty_overture_mask
 
 TABLE = config.FEATURES / "features.parquet"
+
+# What the final blend needs besides the signals: the official row order, the region (eastern-wa gets its own
+# blend) and the tracts with no Overture data at all, whose score the formula rule fixes at 1 (bbx.postprocess).
+# save_table() writes them to data/tracts.csv, which is kept in the repository so that the finals can be rebuilt
+# without the raw data.
+TRACT_COLUMNS = ["GEOID", "region", "no_overture"]
 
 # Strata columns that are bookkeeping, not signal.
 _DROP_STRATA = ("_year", "_vintage", "_edition", "_extent", "_window_", "_record_", "year_min",
@@ -23,6 +30,7 @@ def _safe_div(a, b):
 
 
 def load_layers() -> pd.DataFrame:
+    """Feature layers of data/features/<region>/, merged on GEOID within each region, regions stacked."""
     frames = []
     for region in config.REGIONS:
         parts = [pd.read_parquet(config.FEATURES / region / f"{name}.parquet") for name in LAYERS]
@@ -34,6 +42,7 @@ def load_layers() -> pd.DataFrame:
 
 
 def strata_columns(st: pd.DataFrame) -> list[str]:
+    """Numeric strata columns that may carry signal; bookkeeping columns (vintages, labels, names) are left out."""
     keep = []
     for c in st.columns:
         if c == "GEOID" or any(s in c for s in _DROP_STRATA):
@@ -44,6 +53,8 @@ def strata_columns(st: pd.DataFrame) -> list[str]:
 
 
 def build_table() -> pd.DataFrame:
+    """The modelling table: one row per scored tract in the official order, with the feature layers, the
+    permitted strata columns and derived ratios."""
     base = read_sample_submission()[["GEOID", "region"]]
     layers = load_layers()
     st = read_strata()  # footprint-derived columns already dropped (D2)
@@ -99,10 +110,20 @@ def build_table() -> pd.DataFrame:
 
 
 def save_table() -> pd.DataFrame:
+    """Build the modelling table; write it to data/features/features.parquet and the tract index to
+    data/tracts.csv."""
     df = build_table()
     df.to_parquet(TABLE, index=False)
+    tracts = df[["GEOID", "region"]].assign(no_overture=empty_overture_mask(df).astype(int))
+    tracts[TRACT_COLUMNS].to_csv(config.TRACTS, index=False, lineterminator="\n")
     return df
 
 
 def load_table() -> pd.DataFrame:
+    """The modelling table written by save_table()."""
     return pd.read_parquet(TABLE)
+
+
+def load_tracts() -> pd.DataFrame:
+    """The 9,794 scored tracts in the official row order (that of the sample submissions), with TRACT_COLUMNS."""
+    return pd.read_csv(config.TRACTS, dtype={"GEOID": str})

@@ -18,3 +18,13 @@ def test_only_the_two_gulf_water_tracts_are_empty():
 
     df = load_table()
     assert sorted(df.loc[empty_overture_mask(df), "GEOID"]) == ["48039990000", "48057990000"]
+
+
+def test_archived_tract_index():
+    """data/tracts.csv, kept in the repository for the fast reproduction, agrees with the test above."""
+    from bbx.dataset import load_tracts
+
+    tracts = load_tracts()
+    assert len(tracts) == config.N_SCORED and tracts["GEOID"].is_unique
+    assert tracts.groupby("region").size().to_dict() == config.REGIONS
+    assert sorted(tracts.loc[empty_overture_mask(tracts), "GEOID"]) == ["48039990000", "48057990000"]

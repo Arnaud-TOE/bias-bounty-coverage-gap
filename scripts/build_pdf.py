@@ -258,10 +258,10 @@ def finish(pdf_file: Path, heads: list[dict], dests: dict, title: str, footer: s
     doc.set_metadata({"title": title, "author": author, "subject": title, "creator": "scripts/build_pdf.py",
                       "producer": "Edge headless + PyMuPDF"})
     doc.subset_fonts()
-    tmp = pdf_file.with_suffix(".tmp.pdf")
-    doc.save(tmp, garbage=3, deflate=True)
+    staged_pdf = pdf_file.with_suffix(".staged.pdf")
+    doc.save(staged_pdf, garbage=3, deflate=True)
     doc.close()
-    tmp.replace(pdf_file)
+    staged_pdf.replace(pdf_file)
 
 
 def main(md_path: str, pdf_name: str | None = None) -> int:

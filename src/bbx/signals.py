@@ -32,6 +32,7 @@ LEGACY_WATER_SCRIPTS = {
 
 
 def standardise(x) -> np.ndarray:
+    """Centre a signal and scale it to unit sd; missing or infinite values take the median first."""
     x = np.asarray(x, float)
     x = np.where(np.isfinite(x), x, np.nanmedian(x))
     sd = x.std()
@@ -44,6 +45,9 @@ def to_prediction(signal, k: float = 0.3) -> np.ndarray:
 
 
 def write_signal(df: pd.DataFrame, signal, name: str, purpose: str, rho_guess: float, k: float | None = None):
+    """Write `signal` as a submission (module docstring) and log it; return its path and expected RMSE.
+
+    The expected public RMSE is the one implied by a correlation |rho_guess| with the truth."""
     # A negative rho_guess flips the signal so that the file itself points the right way.
     k = rho_guess if k is None else k
     p = to_prediction(signal, k)

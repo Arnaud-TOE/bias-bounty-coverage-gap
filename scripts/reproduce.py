@@ -1,14 +1,15 @@
 """Reproduce the final submission, at two depths.
 
-    python scripts/reproduce.py                 # fast, about 1 minute: rebuild the finals from the archived signals
+    python scripts/reproduce.py                 # fast, about 10 seconds: rebuild the finals from the archived signals
     python scripts/reproduce.py --full DIR      # full, about 1 hour: rebuild every feature and every signal of the
                                                 # final blend from the raw challenge data, in a fresh copy at DIR
 
-Fast mode. The final blend f2 (Zindi 8DPgZvCX) is a deterministic function of 60 signal files in submissions/
-and of their public RMSEs in submissions/log.csv. The script checks each file's SHA-256 against the log, refits
-the blend exactly as scripts/make_finals.py does, writes the CSV to a temporary folder in the submission format
-and compares its SHA-256 with the logged one. It does the same for f5 (Zindi LEGqiwj2, sent after the close and
-therefore not ranked). Nothing in submissions/ is written.
+Fast mode, which needs no raw data. The final blend f2 (Zindi 8DPgZvCX) is a deterministic function of 60 signal
+files in submissions/, of their public RMSEs in submissions/log.csv and of data/tracts.csv (official row order,
+region, and the two tracts with no Overture data, fixed at 1 by the formula rule). The script checks each file's SHA-256 against the log,
+refits the blend exactly as scripts/make_finals.py does, writes the CSV to a temporary folder in the submission
+format and compares its SHA-256 with the logged one. It does the same for f5 (Zindi LEGqiwj2, sent after the close
+and therefore not ranked). Nothing in submissions/ is written.
 
 Full mode. DIR must be empty or absent. The script copies the code (src/, scripts/, tests/, project files) to DIR,
 links DIR/data/raw to this project's raw data (a directory junction on Windows, a symlink elsewhere; read only),
@@ -16,7 +17,8 @@ creates DIR/.venv from requirements.txt, and runs with DIR as the project root:
   1. the data check (byte counts and SHA-256 against data/MANIFEST.sha256) and the unit tests;
   2. the feature builders (per-region layers, modelling table, six extra feature passes);
   3. every script that produced a signal of the final blend, in the order they were first run;
-  4. a comparison of each regenerated signal file with the submitted one (SHA-256, else the largest difference);
+  4. a comparison of each regenerated signal file with the submitted one (SHA-256, else the largest difference),
+     and of the regenerated data/tracts.csv with the archived one;
   5. the fast mode inside DIR, with the public RMSEs recorded from Zindi (submissions/log.csv).
 The report is written to DIR/reproduction_report.md.
 """
@@ -80,22 +82,22 @@ def fast() -> bool:
     import pandas as pd
 
     from bbx import config, submit
-    from bbx.dataset import load_table
+    from bbx.dataset import load_tracts
 
     if config.ROOT != ROOT:
         raise SystemExit(f"bbx is imported from {config.ROOT}, not from {ROOT}: install this copy (pip install -e .)")
     mf = _load_finals_module()
     log = pd.read_csv(submit.LOG, dtype=str, keep_default_na=False).drop_duplicates("file", keep="last")
     sha = dict(zip(log["file"], log["sha256"]))
-    df = load_table()
+    df = load_tracts()
     ok = True
     for name, ridge, keep in FINALS:
         files = [f for f in mf.basis_files() if f not in mf.WEAK and (keep or f not in mf.EXCLUDED)]
         bad = [f for f in files if submit.sha256(config.SUBMISSIONS / f) != sha[f]]
         pred, expected, used, _ = mf.fit_without_wa(df, files, ridge)
         sub = submit.validate(pd.DataFrame({"GEOID": df["GEOID"], "coverage_gap_score": pred}))
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / name
+        with tempfile.TemporaryDirectory() as scratch_dir:
+            out = Path(scratch_dir) / name
             sub.to_csv(out, index=False, lineterminator="\n", float_format="%.6f")
             got = submit.sha256(out)
         same = got == sha[name]
@@ -210,6 +212,10 @@ def full(work: Path, resume: bool = False) -> bool:
             same = mf.submit.sha256(new) == scored.set_index("file").loc[f, "sha256"]
             d = (got["coverage_gap_score"] - ref["coverage_gap_score"]).abs()
             rows.append((f, "identical" if same else "different", f"{d.max():.6f}", str(int((d > 0).sum()))))
+        # The tract index the feature build just wrote, against the one archived in the repository.
+        tracts_same = (ROOT / "data" / "tracts.csv").read_bytes() == (work / "data" / "tracts.csv").read_bytes()
+        tracts_line = (f"`data/tracts.csv` rebuilt from the raw data (row order, regions, tracts with no Overture "
+                       f"data): {'identical' if tracts_same else 'DIFFERENT'} to the archived one.")
         # Fast mode inside the copy: submitted files that were not regenerated are copied, regenerated ones kept.
         for f in scored["file"]:
             if not (work / "submissions" / f).exists():
@@ -223,13 +229,14 @@ def full(work: Path, resume: bool = False) -> bool:
     report = [f"# Reproduction report ({time.strftime('%Y-%m-%d %H:%M')})", "",
               f"Copy: `{work}` ({how}); raw data linked from `{ROOT / 'data' / 'raw'}`.", "",
               f"**{n_same} of {len(rows)} signal files of the final blend regenerated bit for bit.**", "",
+              tracts_line, "",
               "| Signal file | Result | Largest difference | Tracts that differ |", "|---|---|---|---|",
               *[f"| `{a}` | {b} | {c} | {d} |" for a, b, c, d in rows], "",
               "## Final blends rebuilt inside the copy", "", "```", res.stdout.strip(), "```", "",
               "## Timings", "", "| Step | Seconds |", "|---|---|", *[f"| {a} | {b:.0f} |" for a, b in timings]]
     (work / "reproduction_report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
     print("\n".join(report))
-    return n_same == len(rows) and res.returncode == 0 and "DIFFERENT" not in res.stdout
+    return n_same == len(rows) and tracts_same and res.returncode == 0 and "DIFFERENT" not in res.stdout
 
 
 if __name__ == "__main__":

@@ -22,11 +22,13 @@ def moments_from_constants(c1: float, rmse1: float, c2: float, rmse2: float) -> 
 
 
 def implied_cov(pred: np.ndarray, rmse: float, m: float, s: float) -> float:
+    """Cov(pred, y) on the public subset implied by the public RMSE of `pred` (target mean m, sd s)."""
     pred = np.asarray(pred, dtype=float)
     return (pred.var() + s**2 + (pred.mean() - m) ** 2 - rmse**2) / 2
 
 
 def implied_corr(pred: np.ndarray, rmse: float, m: float, s: float) -> float:
+    """Correlation of `pred` with the truth implied by its public RMSE: implied_cov over both sds."""
     pred = np.asarray(pred, dtype=float)
     return implied_cov(pred, rmse, m, s) / (pred.std() * s)
 

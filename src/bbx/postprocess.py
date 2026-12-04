@@ -12,6 +12,10 @@ import pandas as pd
 
 
 def empty_overture_mask(df: pd.DataFrame) -> np.ndarray:
+    """Tracts with no Overture scored-class road, building or place, from the counts of the modelling table,
+    or from the `no_overture` flag of data/tracts.csv, which bbx.dataset.save_table derives from those counts."""
+    if "no_overture" in df.columns:
+        return df["no_overture"].to_numpy(dtype=bool)
     return ((df["km_scored"] <= 0) & (df["bld_n"] == 0) & (df["poi_n"] == 0)).to_numpy()
 
 

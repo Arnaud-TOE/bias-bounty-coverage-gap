@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from . import config
-from .io import read_sample_submission
+from .dataset import load_tracts
 
 LOG = config.SUBMISSIONS / "log.csv"
 LOG_FIELDS = [
@@ -23,6 +23,7 @@ LOG_FIELDS = [
 
 
 def sha256(path) -> str:
+    """SHA-256 of a file, as logged in submissions/log.csv."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -31,7 +32,11 @@ def sha256(path) -> str:
 
 
 def validate(sub: pd.DataFrame) -> pd.DataFrame:
-    ref = read_sample_submission()[["GEOID"]]
+    """Check a submission and return it as Zindi scores it.
+
+    Raises ValueError unless the GEOIDs are unique and exactly the 9,794 scored tracts and every score is
+    finite, in [0, 1] and not blank. Returns GEOID and coverage_gap_score only, in the official row order."""
+    ref = load_tracts()[["GEOID"]]
     if not {"GEOID", "coverage_gap_score"} <= set(sub.columns):
         raise ValueError("submission needs GEOID and coverage_gap_score")
     sub = sub.copy()
@@ -64,6 +69,10 @@ def record(file: str, zindi_id: str, public_rmse: float, submitted_utc: str) -> 
 
 
 def write(sub: pd.DataFrame, name: str, expected_public_rmse: float | None, purpose: str):
+    """Validate `sub`, write submissions/<name>.csv (6 decimals) and log it; return the path.
+
+    The log row holds the file's SHA-256, row count, mean, sd, purpose and expected public RMSE; the
+    Zindi ID and score are added after upload by record()."""
     sub = validate(sub)
     config.SUBMISSIONS.mkdir(parents=True, exist_ok=True)
     path = config.SUBMISSIONS / f"{name}.csv"
