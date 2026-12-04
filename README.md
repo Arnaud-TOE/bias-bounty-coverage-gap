@@ -8,10 +8,13 @@ Radiant Earth, Zindi; closed 31 October 2026).
 - Method in full: `writeup/pdf/Arnaud_TOE_Best_Documentation.pdf` (our Best Documentation entry,
   `writeup/documentation.md`).
 
-| Final file | Zindi ID | Public RMSE | Private RMSE |
+| Final file | Zindi ID | Public / private RMSE, rescored 4 Nov | Public / private RMSE at the close |
 |---|---|---|---|
-| `submissions/f2_blend_ridge0005_with_s07_s22.csv` (selected) | 8DPgZvCX | 0.057508 | 0.058710 (#32) |
-| `submissions/s111_blend45_ridge0005.csv` (selected) | EboKdJHP | 0.059990 | 0.061256 |
+| `submissions/f2_blend_ridge0005_with_s07_s22.csv` (selected) | 8DPgZvCX | 0.057828 / **0.069444** (#32) | 0.057508 / 0.058710 |
+| `submissions/s111_blend45_ridge0005.csv` (selected) | EboKdJHP | 0.059621 / 0.084714 | 0.059990 / 0.061256 |
+
+On 4 November 2026 Zindi rescored the leaderboard on a dataset never exposed during the challenge (discussion
+#35825). The analyses of the write-up use the scores at the close.
 
 No tract-level label exists and the reference layers were withdrawn, so nothing is trained. The pipeline:
 1. models the organiser formula, drawing each unknown reference count from permitted data (`src/bbx/structural.py`);

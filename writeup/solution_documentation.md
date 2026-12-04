@@ -8,7 +8,8 @@
 | Submission to verify | Value |
 |---|---|
 | Zindi ID and file | **8DPgZvCX**, `f2_blend_ridge0005_with_s07_s22.csv`, submitted 31 October 2026 at 03:12 |
-| Scores | public RMSE **0.057508**, private RMSE **0.058710** (#32 on the private leaderboard) |
+| Scores after Zindi's rescoring of 4 November 2026 | public RMSE **0.05782821**, private RMSE **0.06944388**, #32 on the private leaderboard |
+| Scores at the close, 31 October 2026 | public RMSE 0.057508, private RMSE 0.058710 |
 | SHA-256 of the file | `efbc9bcbe0d3386c…` (full value in `submissions/log.csv`) |
 | Code | the solution ZIP; public repository https://github.com/Arnaud-TOE/bias-bounty-coverage-gap |
 | Method in full | `writeup/pdf/Arnaud_TOE_Best_Documentation.pdf` (24 pages, our Best Documentation entry) |
@@ -188,11 +189,17 @@ the f5 check included). The per-script timings of any run are written to its `re
 
 ## 7. Performance metrics
 
-| File | Expected public (logged before upload) | Public RMSE | Private RMSE |
-|---|---|---|---|
-| **f2, final (8DPgZvCX)** | 0.054996 | **0.057508** | **0.058710** |
-| s111, second selection (EboKdJHP) | 0.059738 | 0.059990 | 0.061256 |
-| f5, sent after the close (not ranked) | 0.056746 | 0.056982 | 0.058048 |
+| File | Expected public (logged before upload) | Public, 31 Oct | Private, 31 Oct | Public, rescored | Private, rescored |
+|---|---|---|---|---|---|
+| **f2, final (8DPgZvCX)** | 0.054996 | 0.057508 | 0.058710 | **0.057828** | **0.069444** |
+| s111, second selection (EboKdJHP) | 0.059738 | 0.059990 | 0.061256 | 0.059621 | 0.084714 |
+| f5, sent after the close (not ranked) | 0.056746 | 0.056982 | 0.058048 | 0.057214 | 0.068626 |
+
+On 4 November 2026 Zindi rescored the leaderboard on a dataset that was never exposed during the challenge
+(discussion #35825); the public scores moved as well. The comparisons of public and private scores in the
+24-page write-up (Sections 6.4 and 8, Appendix A) use the scores at the close and were not redone for the new
+data. The check of Section 0 does not depend on these scores: it shows that the code produces, byte for byte,
+the file Zindi scored.
 
 Other metrics used while building the solution:
 - the correlation of each signal with the truth implied by its public RMSE, which ranked the mechanisms;
